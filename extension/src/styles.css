@@ -204,9 +204,31 @@ body {
 /* Firefox measures popup width from body, rather than the root element. */
 html[data-mode="popup"] body {
   width: 600px;
+}
+/* The popup document itself never scrolls: Chrome widens the popup window
+   when the page gains a classic scrollbar, which shifts the whole panel on
+   long tabs. Scroll inside the shell instead, with the gutter always reserved,
+   so every tab keeps the same window size. 600px is Chrome's popup limit. */
+html[data-mode="popup"],
+html[data-mode="popup"] body {
+  overflow: hidden;
+}
+html[data-mode="popup"] .app-shell {
+  box-sizing: border-box;
   min-height: 480px;
   max-height: 600px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+/* A height-capped flex column would squeeze overflow-hidden cards instead of
+   scrolling; keep every section at its natural height. */
+html[data-mode="popup"] .app-shell > * {
+  flex-shrink: 0;
+}
+/* Tab mode scrolls the page; keep short and long tabs centered alike. */
+html[data-mode="tab"] {
+  scrollbar-gutter: stable both-edges;
 }
 .app-shell {
   display: flex;
