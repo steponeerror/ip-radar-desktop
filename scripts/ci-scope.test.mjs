@@ -17,3 +17,8 @@ test("removed paths and extension code renamed into docs still require extension
   // The CLI uses --no-renames so both the removed and added path are classified.
   assert.deepEqual(scopeFor(["extension/src/removed.ts", "docs/removed.md"]), {extension:true, desktop:false});
 });
+test("README screenshots under root assets/ skip both suites", () => {
+  assert.deepEqual(scopeFor(["assets/extension-history.png", "README.md"]), {extension:false, desktop:false});
+  assert.deepEqual(scopeFor(["app-icon.png"]), {extension:true, desktop:true});
+  assert.deepEqual(scopeFor(["extension/assets/icon-source.png"]), {extension:true, desktop:false});
+});

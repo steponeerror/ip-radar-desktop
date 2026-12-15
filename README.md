@@ -25,6 +25,29 @@
   <img src="assets/detail.png" alt="Expanded IP detail — source cards with evidence">
 </p>
 
+### 浏览器扩展(Chrome / Firefox)
+
+同一套查询能力的浏览器版,不必安装桌面程序:点工具栏图标弹出 600px 小窗口,或以分页打开。查询在后台运行,关闭弹窗不会中断。
+
+- **右键查询** —— 在任意网页选中文本 → 右键「用 IP Radar 查询选取的 IP」,自动提取其中完整的 IPv4 / IPv6 并立即开始查询
+- **批量与双源** —— 一批默认最多 100 个 IP(可调);IP Radar server 整批流式接收,AbuseIPDB 逐个查询并处理 429 冷却与额度,两个来源互不影响
+- **查询记录** —— 按批保存(默认 20 批 / 7 天,可调);可按 IP、地区、ISP、总判定、AbuseIPDB 分数筛选,并按分数或判定(恶意优先)排序
+- **导出与复用** —— 前端生成 CSV(UTF-8 BOM,防公式注入);一键复制筛选或勾选的 IP 清单(一行一个,可直接贴进防火墙封锁清单);「带回查询」把记录中的 IP 填回查询页
+- **便捷操作** —— `Alt+Shift+R` 打开扩展;打开时自动读取剪贴板里的 IP 清单;繁体中文 / 简体中文 / English;深色 / 浅色主题
+
+<p align="center">
+  <img src="assets/extension-history.png" width="380" alt="浏览器扩展 — 查询记录、筛选与排序、复制 IP">
+  &nbsp;
+  <img src="assets/extension-detail.png" width="380" alt="浏览器扩展 — 展开的来源详情">
+</p>
+
+**安装**
+
+- **Chrome / Edge 等 Chromium 浏览器** —— 从 [Releases](../../releases) 下载 `IP.Radar.Chrome_v<版本>.zip` 并解压(macOS 双击、Windows「全部解压缩」都会自动生成同名文件夹)→ 打开 `chrome://extensions`,开启「开发者模式」→「加载已解压的扩展程序」→ 选择**直接包含 `manifest.json` 的那个文件夹**。更新时解压新版覆盖同一文件夹,再按扩展卡片上的重新加载
+- **Firefox** —— 下载经 AMO 签名的 `IP.Radar.Firefox_v<版本>.xpi`,在 `about:addons` 选「从文件安装附加组件」;之后随 GitHub 正式 Release 自动更新
+
+在扩展的「设置」页填入 Server URL、IP Radar API key 与 AbuseIPDB API key(与桌面版相同)。首次查询新的 server 时浏览器会请求该主机的访问权限。完整说明见 [extension/README.md](extension/README.md)(繁体中文)。
+
 ### 安装
 
 **macOS —— 推荐 Homebrew**
@@ -94,6 +117,29 @@ npm run tauri build
 <p align="center">
   <img src="assets/detail.png" alt="Expanded IP detail — source cards with evidence">
 </p>
+
+### Browser extension (Chrome / Firefox)
+
+The same lookups in your browser, no desktop install needed: the toolbar icon opens a 600px popup, or open it in a tab. Lookups run in the background, so closing the popup never interrupts them.
+
+- **Right-click lookup** — select text on any page → right-click "Look up selected IPs with IP Radar"; whole IPv4 / IPv6 addresses are extracted and the lookup starts at once
+- **Batches, two sources** — up to 100 IPs per batch by default (configurable); the IP Radar server streams the whole batch while AbuseIPDB is queried per IP with 429 cooldown and quota handling; one source failing never blocks the other
+- **History** — saved per batch (20 batches / 7 days by default, configurable); filter by IP, region, ISP, consensus verdict or AbuseIPDB score, and sort by score or verdict (malicious first)
+- **Export and reuse** — CSV built in the browser (UTF-8 BOM, formula-injection safe); copy the filtered or ticked IPs one per line, ready for a firewall block list; "Re-query" sends history IPs back to the query tab
+- **Conveniences** — `Alt+Shift+R` opens the extension; an IP list on the clipboard is picked up on open; Traditional / Simplified Chinese and English; dark / light theme
+
+<p align="center">
+  <img src="assets/extension-history.png" width="380" alt="Browser extension — history with filter, sort and copy">
+  &nbsp;
+  <img src="assets/extension-detail.png" width="380" alt="Browser extension — expanded source details">
+</p>
+
+**Install**
+
+- **Chrome, Edge and other Chromium browsers** — download `IP.Radar.Chrome_v<version>.zip` from [Releases](../../releases) and extract it (double-click on macOS or "Extract All" on Windows both create a folder named after the zip) → open `chrome://extensions`, turn on Developer mode → "Load unpacked" → pick **the folder that directly contains `manifest.json`**. To update, extract the new version over the same folder and press reload on the extension card
+- **Firefox** — download the AMO-signed `IP.Radar.Firefox_v<version>.xpi` and use "Install Add-on From File" in `about:addons`; later versions update automatically from published GitHub Releases
+
+In the extension's Settings tab, enter the Server URL, IP Radar API key and AbuseIPDB API key (same as the desktop app). The browser asks for access to a new server host on its first lookup. Full details: [extension/README.md](extension/README.md) (Traditional Chinese).
 
 ### Install
 

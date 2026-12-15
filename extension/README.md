@@ -17,7 +17,7 @@ npm run build
 4. 在「設定」填入 Server URL、Radar API Key、AbuseIPDB API Key ，輸入即自動儲存。首次查詢新的 Server 時，Chrome 會要求該主機的存取權限。授權由原本的查詢按鈕觸發，不另開視窗。
 5. 可關閉不使用的來源。Radar 未設驗證時 Key 可留空，AbuseIPDB 需要 Key。
 
-也可解壓 `ip-radar-extension.zip`，載入解壓後包含 `manifest.json` 的資料夾。
+也可從 Release 下載 `IP.Radar.Chrome_v<版本>.zip` 解壓（macOS 雙擊、Windows「全部解壓縮」都會自動建立同名資料夾），載入**直接包含** `manifest.json` 的那個資料夾。ZIP 內不另包外層資料夾：Chrome 線上應用程式商店也要求 `manifest.json` 位於 ZIP 根目錄，且 Windows 解壓時不會多一層。
 
 ## Firefox
 

@@ -4,6 +4,8 @@ export function scopeFor(files) {
   let extension = false, desktop = false;
   for (const file of files) {
     if (/^(docs\/|\.agents\/|\.github\/release-notes\.md$)/.test(file) || /\.md$/.test(file)) continue;
+    // Root assets/ only holds README screenshots; app icons live elsewhere.
+    if (/^assets\/[^/]+\.(png|jpe?g|gif|webp)$/i.test(file)) continue;
     if (file.startsWith("extension/")) extension = true;
     else if (file === ".github/workflows/release.yml") continue;
     else if (file.startsWith("src-tauri/")) desktop = true;

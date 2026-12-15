@@ -10,9 +10,10 @@ concurrency:
 jobs:
   prepare-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Validate release versions
@@ -37,9 +38,10 @@ jobs:
   build-extension:
     needs: prepare-release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -57,7 +59,15 @@ jobs:
         shell: bash
         run: |
           asset="$RUNNER_TEMP/IP.Radar.Chrome_${RELEASE_TAG}.zip"
-          (cd extension/dist && zip -r "$asset" .)
+          # Flat archive: Load unpacked and the Chrome Web Store both expect
+          # manifest.json at the root; extractors create the folder themselves.
+          (cd extension/dist && zip -X -r "$asset" .)
+          version="$(unzip -p "$asset" manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+          # Chrome manifests cannot carry a prerelease suffix (see check-tag-version.sh).
+          [[ "$version" == "$(echo "${RELEASE_TAG#v}" | cut -d- -f1)" ]] || {
+            echo "Chrome ZIP manifest version $version does not match $RELEASE_TAG" >&2
+            exit 1
+          }
           gh release upload "$RELEASE_TAG" "$asset" --clobber
 
   build-firefox-extension:
@@ -67,8 +77,8 @@ jobs:
     needs: prepare-release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -107,7 +117,7 @@ jobs:
           python3 -c 'import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read("manifest.json").decode())' "IP.Radar.Firefox_${RELEASE_TAG}.xpi" > signed-manifest.json
           node scripts/firefox-updates.mjs signed-manifest.json "IP.Radar.Firefox_${RELEASE_TAG}.xpi" "$RELEASE_TAG" firefox-updates.json
       - name: Preserve signed XPI for upload retries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firefox-signed-${{ github.ref_name }}
           path: |
@@ -121,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: firefox-signed-${{ github.ref_name }}
           path: signed
@@ -141,9 +151,10 @@ jobs:
   build-macos:
     needs: prepare-release
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -181,9 +192,10 @@ jobs:
   build-windows:
     needs: prepare-release
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
