@@ -254,3 +254,39 @@ it("keeps the stopped source summary outside the selector and beside the history
   );
   expect(html).not.toContain("導出已查詢");
 });
+it("paints the latest finished batch and the remembered selection on first render without loading", () => {
+  const latest = batch("latest", [row("9.9.9.9", 10)]);
+  const older = batch("older", [row("4.4.4.4", 20)]);
+  const summaries = [latest, older].map((b) => ({
+    id: b.id,
+    createdAt: b.createdAt,
+    total: b.rows.length,
+    finished: true,
+    sources: [],
+  }));
+  const pending = () => new Promise<Batch | undefined>(() => {});
+  const html = renderToStaticMarkup(
+    <HistoryView
+      summaries={summaries}
+      loadBatch={pending}
+      latest={latest}
+      onDelete={async () => {}}
+    />,
+  );
+  expect(html).toContain("9.9.9.9");
+  expect(html).not.toContain('aria-busy="true"');
+  // A non-latest selection still loads on demand (no detail held yet).
+  const other = renderToStaticMarkup(
+    <HistoryView
+      summaries={summaries}
+      loadBatch={pending}
+      latest={latest}
+      selectedId="older"
+      onDelete={async () => {}}
+    />,
+  );
+  expect(other).toContain('aria-busy="true"');
+  expect(other).not.toContain("9.9.9.9");
+  // The loading badge waits briefly, so fast loads never flash it.
+  expect(other).not.toContain("載入中");
+});

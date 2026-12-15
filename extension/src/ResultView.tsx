@@ -8,8 +8,9 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "./i18n";
 import { Button } from "@/components/ui/button";
-import { Fragment, useState, type ReactNode } from "react";
-import { Radar, ChevronDown, ChevronUp } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Radar, ChevronDown, ChevronUp, Copy, Check } from "lucide-react";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -107,6 +108,88 @@ function Messages({ row }: { row: Row }) {
         </Alert>
       )}
     </>
+  );
+}
+// Long free-text fields stay readable in the 600px popup: preview first.
+const COMMENT_PREVIEW_CHARS = 240;
+const COMMENT_PREVIEW_LINES = 4;
+const LIST_PREVIEW_ITEMS = 3;
+function ReportComment({ text }: { text: string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const long =
+    text.length > COMMENT_PREVIEW_CHARS ||
+    text.split("\n").length > COMMENT_PREVIEW_LINES;
+  return (
+    <li className="flex min-w-0 flex-col gap-1 rounded-md bg-muted/50 px-2.5 py-2">
+      <p
+        className={cn(
+          "whitespace-pre-wrap break-words text-xs",
+          long && !open && "line-clamp-4",
+        )}
+      >
+        {text}
+      </p>
+      {long && (
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto self-start px-0"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? t("收合全文") : t("展開全文")}
+        </Button>
+      )}
+    </li>
+  );
+}
+function CollapsedList({ items }: { items: string[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  if (items.length <= LIST_PREVIEW_ITEMS) return <>{items.join("、")}</>;
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <span>
+        {(open ? items : items.slice(0, LIST_PREVIEW_ITEMS)).join("、")}
+      </span>
+      <Button
+        variant="link"
+        size="xs"
+        className="h-auto px-0"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open
+          ? t("收合")
+          : `${t("顯示全部")} (${items.length})`}
+      </Button>
+    </span>
+  );
+}
+function CopyIp({ ip }: { ip: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={copied ? t("已複製") : `${t("複製 IP")} ${ip}`}
+      title={copied ? t("已複製") : t("複製 IP")}
+      onClick={() =>
+        void navigator.clipboard?.writeText(ip).then(
+          () => setCopied(true),
+          () => {},
+        )
+      }
+    >
+      {copied ? <Check /> : <Copy />}
+    </Button>
   );
 }
 function Facts({ items }: { items: [string, ReactNode, number?][] }) {
@@ -244,10 +327,11 @@ function AbuseBody({ data: a }: { data: AbuseSection }) {
             ? [
                 [
                   t("主機名稱"),
-                  a.hostnames
-                    .map((name) => name.trim())
-                    .filter(Boolean)
-                    .join("、"),
+                  <CollapsedList
+                    items={a.hostnames
+                      .map((name) => name.trim())
+                      .filter(Boolean)}
+                  />,
                 ] as [string, ReactNode],
               ]
             : []),
@@ -264,33 +348,33 @@ function AbuseBody({ data: a }: { data: AbuseSection }) {
             {t("最近舉報摘要（")}
             {a.recentComments.length}）
           </p>
-          {a.recentComments.map((comment, i) => (
-            <p key={i} className="whitespace-pre-wrap break-words text-xs">
-              {comment}
-            </p>
-          ))}
+          <ul className="flex flex-col gap-2">
+            {a.recentComments.map((comment, i) => (
+              <ReportComment key={i} text={comment} />
+            ))}
+          </ul>
         </div>
       )}
     </div>
   );
 }
-export function FullResult({ row }: { row: Row }) {
+export function FullResult({
+  row,
+  embedded = false,
+}: {
+  row: Row;
+  /** Inside a result card: no nested card, repeated IP or duplicate notices. */
+  embedded?: boolean;
+}) {
   const { t, locale } = useI18n();
   const r = resultOf(row);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("來源詳情")}</CardTitle>
-        <CardDescription>
-          {row.ip} ·{" "}
-          {row.queriedAt
-            ? new Date(row.queriedAt).toLocaleString(locale)
-            : t("尚未完成")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <Messages row={row} />
-        {r.legacy && (
+  const queried = row.queriedAt
+    ? new Date(row.queriedAt).toLocaleString(locale)
+    : t("尚未完成");
+  const body = (
+    <>
+      {!embedded && <Messages row={row} />}
+      {r.legacy && (
           <Facts
             items={[
               [
@@ -367,7 +451,26 @@ export function FullResult({ row }: { row: Row }) {
               </section>
             ))}
         </div>
-      </CardContent>
+    </>
+  );
+  if (embedded)
+    return (
+      <div className="flex flex-col gap-3 border-t pt-3">
+        <p className="text-xs text-muted-foreground">
+          {t("來源詳情")} · {queried}
+        </p>
+        {body}
+      </div>
+    );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("來源詳情")}</CardTitle>
+        <CardDescription>
+          {row.ip} · {queried}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">{body}</CardContent>
     </Card>
   );
 }
@@ -382,6 +485,16 @@ function ResultItem({
 }) {
   const { t, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const collapseFromBottom = () => {
+    setExpanded(false);
+    // Long details push the card header off-screen; bring it back after closing.
+    requestAnimationFrame(() => {
+      const card = cardRef.current;
+      if (card && card.getBoundingClientRect().top < 0)
+        card.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  };
 
   const r = resultOf(row);
   const score = r.abuse?.score ?? row.score;
@@ -390,6 +503,7 @@ function ResultItem({
     (r.countryDisagreed ? t("地區分歧") : t("地區未知"));
   return (
     <Card
+      ref={cardRef}
       size="sm"
       className={
         checked !== undefined || row.status === "done" || !!row.sections?.length
@@ -400,7 +514,7 @@ function ResultItem({
       onClick={(event) => {
         if (
           (event.target as HTMLElement).closest(
-            'button, input, a, [role="checkbox"], [data-slot="scroll-area"]',
+            'button, input, a, [role="checkbox"], [data-slot="scroll-area"], [data-slot="collapsible-content"]',
           )
         )
           return;
@@ -422,6 +536,7 @@ function ResultItem({
                 />
               )}
               {row.ip}
+              <CopyIp ip={row.ip} />
             </span>
             {(row.status === "done" || !!row.sections?.length) && (
               <div className="flex shrink-0 items-center gap-1">
@@ -495,8 +610,17 @@ function ResultItem({
                 <ChevronDown data-icon="inline-end" />
               )}
             </CollapsibleTrigger>
-            <CollapsibleContent>
-              <FullResult row={row} />
+            <CollapsibleContent className="flex flex-col gap-3">
+              <FullResult row={row} embedded />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-end"
+                onClick={collapseFromBottom}
+              >
+                {t("收起詳情")}
+                <ChevronUp data-icon="inline-end" />
+              </Button>
             </CollapsibleContent>
           </Collapsible>
         )}

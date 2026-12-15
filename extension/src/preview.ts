@@ -44,6 +44,29 @@ export function referencePreview() {
   ];
   // Synthetic, development-only pagination / selection fixtures.
   const scenario = new URLSearchParams(location.search).get("scenario");
+  if (scenario === "long") {
+    // Long AbuseIPDB details exercise the collapsed comment and hostname lists.
+    for (const row of state.batches[0].rows) {
+      const abuse = row.sections?.find((s) => s.sourceId === "abuseipdb");
+      if (!abuse) continue;
+      Object.assign(abuse.data as object, {
+        domain: "example.net",
+        hostnames: Array.from(
+          { length: 14 },
+          (_, i) => `host-${i + 1}.edge.example.net`,
+        ),
+        recentComments: [
+          "Repeated SSH login attempts and port scanning observed.",
+          Array.from(
+            { length: 18 },
+            (_, i) =>
+              `2026-10-05 16:${String(i).padStart(2, "0")}:01 sshd[${4100 + i}]: Failed password for invalid user admin from this address port ${40000 + i * 7} ssh2`,
+          ).join("\n"),
+          "Web vulnerability scanning: GET /wp-login.php, /.env, /phpmyadmin/, /cgi-bin/luci and similar paths requested within 30 seconds from the same source address, followed by credential stuffing against the login form.",
+        ],
+      });
+    }
+  }
   if (scenario === "controls" || scenario === "running") {
     const rows = Array.from({ length: 23 }, (_, i) => {
       const row = structuredClone(state.batches[0].rows[i % 2]);

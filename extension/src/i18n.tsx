@@ -215,6 +215,12 @@ Radar 判定|Radar 判定|Radar verdict
 人|人|reporters
 收起詳情|收起详情|Hide details
 查看詳情|查看详情|View details
+展開全文|展开全文|Show full text
+收合全文|收起全文|Show less
+顯示全部|显示全部|Show all
+收合|收起|Show less
+複製 IP|复制 IP|Copy IP
+已複製|已复制|Copied
 尚無結果|暂无结果|No results yet
 貼上 IP 清單開始查詢，或調整紀錄篩選條件。|粘贴 IP 列表开始查询，或调整记录筛选条件。|Paste IPs to start a lookup, or adjust your history filter.
 惡意|恶意|Malicious

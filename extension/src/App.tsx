@@ -274,6 +274,7 @@ export default function App() {
     new URLSearchParams(location.search).get("view") || "query",
   );
   const [managingBatches, setManagingBatches] = useState(false);
+  const [historyBatchId, setHistoryBatchId] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -658,6 +659,9 @@ export default function App() {
                   batches={isExtension ? undefined : state.batches}
                   summaries={summaries}
                   loadBatch={isExtension ? loadHistoryBatch : undefined}
+                  latest={current}
+                  selectedId={historyBatchId}
+                  onSelectedChange={setHistoryBatchId}
                   onDelete={async (ids) =>
                     setState(await send("delete", { ids }))
                   }

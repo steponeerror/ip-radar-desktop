@@ -15,7 +15,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useI18n } from "./i18n";
 import type { Batch, BatchSummary } from "./model";
-import { PAGE_SIZE, toggleSelection } from "./result-controls";
+import {
+  PAGE_SIZE,
+  batchFinished,
+  toggleSelection,
+} from "./result-controls";
+// The last history detail outlives remounts, so returning to the history tab
+// paints it at once instead of flashing an empty, loading panel. Only one
+// batch is retained; it is replaced when another batch is opened.
+let retainedDetail: Batch | undefined;
+const LOADING_HINT_DELAY_MS = 200;
 import { PageControls, ResultPanel } from "./ResultPanel";
 export function HistoryView({
   batches = [],
@@ -24,16 +33,26 @@ export function HistoryView({
   onDelete,
   management = false,
   onDone,
+  latest,
+  selectedId,
+  onSelectedChange,
 }: {
   batches?: Batch[];
   summaries?: BatchSummary[];
   loadBatch?: (id: string) => Promise<Batch | undefined>;
+  /** The page already holds the newest batch; reuse it instead of reloading. */
+  latest?: Batch;
+  /** Selection owned by the page, so it survives switching tabs. */
+  selectedId?: string;
+  onSelectedChange?: (id: string) => void;
   management?: boolean;
   onDone?: () => void;
   onDelete: (ids: string[]) => Promise<void>;
 }) {
   const { t, locale, errorText } = useI18n();
-  const [batchId, setBatchId] = useState("");
+  const [ownBatchId, setOwnBatchId] = useState("");
+  const batchId = selectedId ?? ownBatchId;
+  const setBatchId = onSelectedChange ?? setOwnBatchId;
   const managing = management;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<string[] | null>(null);
@@ -50,18 +69,33 @@ export function HistoryView({
     page,
     Math.max(0, Math.ceil(completed.length / PAGE_SIZE) - 1),
   );
-  const [detail, setDetail] = useState<Batch>();
-  const [loadError, setLoadError] = useState("");
   const currentId = current?.id;
+  const ready = (id?: string) =>
+    !management && id
+      ? latest?.id === id && batchFinished(latest)
+        ? latest
+        : retainedDetail?.id === id
+          ? retainedDetail
+          : undefined
+      : undefined;
+  const [detail, setDetail] = useState<Batch | undefined>(() =>
+    ready(currentId),
+  );
+  const [loadError, setLoadError] = useState("");
   useEffect(() => {
     let cancelled = false;
     setLoadError("");
     if (management || !currentId) setDetail(undefined);
-    if (!management && currentId && loadBatch) {
+    const known = ready(currentId);
+    if (known) {
+      setDetail(known);
+      if (known !== latest) retainedDetail = known;
+    } else if (!management && currentId && loadBatch) {
       void loadBatch(currentId)
         .then((batch) => {
           if (!cancelled) {
             setDetail(batch);
+            retainedDetail = batch;
             if (!batch) setLoadError("找不到此批次");
           }
         })
@@ -75,7 +109,8 @@ export function HistoryView({
     return () => {
       cancelled = true;
     };
-  }, [currentId, loadBatch, management]);
+    // `latest` only matters once it finishes; avoid reloading on every update.
+  }, [currentId, loadBatch, management, latest?.id, batchFinished(latest)]);
   const displayed = loadBatch
     ? completed.some((batch) => batch.id === detail?.id)
       ? detail
@@ -83,6 +118,23 @@ export function HistoryView({
     : batches.find((b) => b.id === currentId);
   const loading =
     !!loadBatch && !!currentId && detail?.id !== currentId && !loadError;
+  // Fast loads swap content without flashing a loading badge.
+  const [loadingHint, setLoadingHint] = useState(false);
+  useEffect(() => {
+    setLoadingHint(false);
+    if (!loading) return;
+    const timer = setTimeout(
+      () => setLoadingHint(true),
+      LOADING_HINT_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [loading]);
+  // Drop a deleted batch so it is not shown again on the next visit.
+  if (
+    retainedDetail &&
+    !completed.some((batch) => batch.id === retainedDetail!.id)
+  )
+    retainedDetail = undefined;
   const label = (batch: BatchSummary) => {
     const description =
       batch.createdAt != null
@@ -278,7 +330,7 @@ export function HistoryView({
       )}
       {!management && (
         <div className="relative" aria-busy={loading}>
-          {loading && (
+          {loading && loadingHint && (
             <div
               role="status"
               className="absolute right-3 top-3 rounded-md border bg-background px-3 py-2 text-xs shadow-sm"
