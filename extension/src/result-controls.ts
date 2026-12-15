@@ -98,3 +98,41 @@ export function deleteBatches(state: State, ids: string[]) {
     throw new Error("請先停止查詢再刪除。");
   state.batches = state.batches.filter((b) => !selected.has(b.id));
 }
+export type ResultSort = "original" | "score-desc" | "score-asc" | "verdict";
+// Most actionable first; unknown codes go last.
+const verdictRank: Record<string, number> = {
+  malicious: 0,
+  suspicious: 1,
+  disagreed: 2,
+  informational: 3,
+  none: 4,
+  benign: 5,
+  reserved: 6,
+};
+const rowScore = (row: Row) => resultOf(row).abuse?.score ?? row.score;
+/** Stable sort; rows without an AbuseIPDB score always come last. */
+export function sortResults(rows: Row[], sort: ResultSort): Row[] {
+  if (sort === "original") return rows;
+  const byScore = (a: Row, b: Row, direction: 1 | -1) => {
+    const x = rowScore(a);
+    const y = rowScore(b);
+    if (x == null || y == null) return Number(x == null) - Number(y == null);
+    return (x - y) * direction;
+  };
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      let order = 0;
+      if (sort === "verdict")
+        order =
+          (verdictRank[resultOf(a.row).code] ?? 99) -
+            (verdictRank[resultOf(b.row).code] ?? 99) ||
+          byScore(a.row, b.row, -1);
+      else order = byScore(a.row, b.row, sort === "score-desc" ? -1 : 1);
+      return order || a.index - b.index;
+    })
+    .map(({ row }) => row);
+}
+/** Plain one-per-line list, ready for a firewall or block list. */
+export const ipList = (rows: Row[]) =>
+  [...new Set(rows.map((row) => row.ip))].join("\n");

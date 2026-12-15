@@ -7,7 +7,13 @@ import {
   PaginationNext,
 } from "@/components/ui/pagination";
 import { useEffect, useId, useRef, useState } from "react";
-import { Download, SlidersHorizontal } from "lucide-react";
+import {
+  Check,
+  ClipboardCopy,
+  Download,
+  SlidersHorizontal,
+  Undo2,
+} from "lucide-react";
 import {
   Popover,
   PopoverTrigger,
@@ -35,9 +41,12 @@ import {
   queriedRows,
   emptyFilters,
   filterResults,
+  ipList,
+  sortResults,
   toggleSelection,
   validScoreFilter,
   type ResultFilters,
+  type ResultSort,
   type ScoreOperator,
 } from "./result-controls";
 export function QueryExport({ batch }: { batch?: Batch }) {
@@ -157,10 +166,13 @@ export function ResultPanel({
   batch,
   history = false,
   scrollTargetId,
+  onRequery,
 }: {
   batch?: Batch;
   history?: boolean;
   scrollTargetId?: string;
+  /** History only: send the targeted IPs back to the query tab. */
+  onRequery?: (ips: string[]) => void;
 }) {
   const { t, locale } = useI18n();
   const id = useId();
@@ -179,14 +191,24 @@ export function ResultPanel({
   const [filters, setFilters] = useState<ResultFilters>({ ...emptyFilters });
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<ResultSort>("original");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const filterCount = [
     filters.text.trim(),
     filters.country,
     filters.verdict,
     filters.operator !== "any",
+    sort !== "original",
   ].filter(Boolean).length;
   const rows = batch?.rows ?? [];
-  const filtered = history ? filterResults(rows, filters, locale) : rows;
+  const filtered = history
+    ? sortResults(filterResults(rows, filters, locale), sort)
+    : rows;
   const valid = !history || validScoreFilter(filters);
   const finished = batchFinished(batch);
   const safePage = Math.min(
@@ -201,6 +223,8 @@ export function ResultPanel({
   const hidden = chosen.filter(
     (row) => !filtered.some((item) => item.ip === row.ip),
   ).length;
+  // Copy / re-run act on the ticked IPs while selecting, else on the filter.
+  const targets = selecting ? chosen : filtered;
   const countries = [
     ...new Set(
       rows
@@ -223,7 +247,7 @@ export function ResultPanel({
           <Popover open={filterOpen} onOpenChange={setFilterOpen}>
             <PopoverTrigger render={<Button size="sm" variant="outline" />}>
               <SlidersHorizontal data-icon="inline-start" />
-              {t("篩選紀錄")}
+              {t("篩選與排序")}
               {filterCount > 0 ? ` (${filterCount})` : ""}
             </PopoverTrigger>
             <PopoverContent
@@ -231,9 +255,33 @@ export function ResultPanel({
               className="w-[min(420px,calc(100vw-32px))] max-h-[min(480px,calc(100dvh-48px))] overflow-y-auto p-4"
             >
               <PopoverHeader>
-                <PopoverTitle>{t("篩選紀錄")}</PopoverTitle>
+                <PopoverTitle>{t("篩選與排序")}</PopoverTitle>
               </PopoverHeader>
               <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor={`${id}-sort`}>{t("排序")}</FieldLabel>
+                  <ChoiceSelect
+                    id={`${id}-sort`}
+                    value={sort}
+                    onValueChange={(value) => {
+                      setSort(value as ResultSort);
+                      setPage(0);
+                    }}
+                  >
+                    {(
+                      [
+                        ["original", "原始順序"],
+                        ["score-desc", "AbuseIPDB 分數高 → 低"],
+                        ["score-asc", "AbuseIPDB 分數低 → 高"],
+                        ["verdict", "判定（惡意優先）"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <ChoiceOption key={value} value={value}>
+                        {t(label)}
+                      </ChoiceOption>
+                    ))}
+                  </ChoiceSelect>
+                </Field>
                 <Field>
                   <FieldLabel htmlFor={`${id}-search`}>
                     {t("篩選紀錄")}
@@ -349,6 +397,7 @@ export function ResultPanel({
                     size="sm"
                     onClick={() => {
                       setFilters({ ...emptyFilters });
+                      setSort("original");
                       setPage(0);
                     }}
                   >
@@ -380,6 +429,43 @@ export function ResultPanel({
           >
             {t("匯出篩選結果")} ({filtered.length})
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!valid || !targets.length}
+            title={t(
+              selecting ? "複製已勾選的 IP，一行一個" : "複製篩選結果的 IP，一行一個",
+            )}
+            onClick={() =>
+              void navigator.clipboard?.writeText(ipList(targets)).then(
+                () => setCopied(true),
+                () => {},
+              )
+            }
+          >
+            {copied ? (
+              <Check data-icon="inline-start" />
+            ) : (
+              <ClipboardCopy data-icon="inline-start" />
+            )}
+            {t(copied ? "已複製" : "複製 IP")} ({targets.length})
+          </Button>
+          {onRequery && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!valid || !targets.length}
+              title={t(
+                selecting
+                  ? "把已勾選的 IP 帶回查詢頁"
+                  : "把篩選結果的 IP 帶回查詢頁",
+              )}
+              onClick={() => onRequery(targets.map((row) => row.ip))}
+            >
+              <Undo2 data-icon="inline-start" />
+              {t("帶回查詢")} ({targets.length})
+            </Button>
+          )}
           {!selecting ? (
             <Button
               size="sm"

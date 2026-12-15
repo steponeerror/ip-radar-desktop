@@ -290,3 +290,49 @@ it("paints the latest finished batch and the remembered selection on first rende
   // The loading badge waits briefly, so fast loads never flash it.
   expect(other).not.toContain("載入中");
 });
+it("sorts history by score or verdict, keeps unscored rows last, and lists IPs once", async () => {
+  const { sortResults, ipList } = await import("../result-controls");
+  const rows = [row("1.1.1.1", 10), row("2.2.2.2"), row("3.3.3.3", 90), row("4.4.4.4", 10)];
+  expect(sortResults(rows, "original")).toBe(rows);
+  expect(sortResults(rows, "score-desc").map((r) => r.ip)).toEqual([
+    "3.3.3.3",
+    "1.1.1.1",
+    "4.4.4.4",
+    "2.2.2.2",
+  ]);
+  expect(sortResults(rows, "score-asc").map((r) => r.ip)).toEqual([
+    "1.1.1.1",
+    "4.4.4.4",
+    "3.3.3.3",
+    "2.2.2.2",
+  ]);
+  const verdict = (ip: string, code: string, score: number): Row => ({
+    ...row(ip, score),
+    sections: [
+      {
+        sourceId: "ipradar",
+        status: "ok",
+        data: { ip, threat: { verdict: code, confidence: 80 } },
+      },
+    ],
+  });
+  expect(
+    sortResults(
+      [verdict("5.5.5.5", "benign", 0), verdict("6.6.6.6", "malicious", 5), verdict("7.7.7.7", "suspicious", 50)],
+      "verdict",
+    ).map((r) => r.ip),
+  ).toEqual(["6.6.6.6", "7.7.7.7", "5.5.5.5"]);
+  expect(ipList([...rows, row("1.1.1.1")])).toBe("1.1.1.1\n2.2.2.2\n3.3.3.3\n4.4.4.4");
+});
+it("offers copy and re-query for the filtered history only when a handler exists", () => {
+  const finished = batch("done", [row("1.1.1.1", 0), row("8.8.8.8", 60)]);
+  const html = renderToStaticMarkup(
+    <ResultPanel batch={finished} history onRequery={() => {}} />,
+  );
+  expect(html).toContain("篩選與排序");
+  expect(html).toMatch(/複製 IP.*\(2\)/);
+  expect(html).toMatch(/帶回查詢.*\(2\)/);
+  expect(
+    renderToStaticMarkup(<ResultPanel batch={finished} history />),
+  ).not.toContain("帶回查詢");
+});

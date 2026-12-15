@@ -36,6 +36,7 @@ export function HistoryView({
   latest,
   selectedId,
   onSelectedChange,
+  onRequery,
 }: {
   batches?: Batch[];
   summaries?: BatchSummary[];
@@ -45,6 +46,8 @@ export function HistoryView({
   /** Selection owned by the page, so it survives switching tabs. */
   selectedId?: string;
   onSelectedChange?: (id: string) => void;
+  /** Send IPs back to the query tab. */
+  onRequery?: (ips: string[]) => void;
   management?: boolean;
   onDone?: () => void;
   onDelete: (ids: string[]) => Promise<void>;
@@ -347,6 +350,7 @@ export function HistoryView({
                 key={displayed?.id || "empty"}
                 batch={displayed}
                 history
+                onRequery={onRequery}
               />
             )}
           </div>

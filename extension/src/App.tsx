@@ -60,6 +60,7 @@ import {
   type Settings,
 } from "./model";
 import { send, subscribe, openTab, isExtension, beginLookup } from "./client";
+import { watchPendingLookup } from "./pending-lookup";
 
 function SettingsForm({
   settings,
@@ -287,6 +288,35 @@ export default function App() {
       .catch((e) => setNotice(e.message));
     return unsubscribe;
   }, []);
+  // Right-click lookups arrive after the background extracted (and maybe
+  // started) them; the popup may open before or after the hand-off is saved.
+  useEffect(() => {
+    if (!isExtension) return;
+    return watchPendingLookup((item) => {
+      setManagingBatches(false);
+      setView("query");
+      if (item.text) {
+        inputEdited.current = true;
+        setText(item.text);
+      }
+      setNotice(item.notice ?? "");
+      setCleanNotice(
+        item.started
+          ? "已從右鍵選單開始查詢。"
+          : item.text
+            ? "已填入選取的 IP，確認後按「開始查詢」。"
+            : "",
+      );
+    });
+  }, []);
+  function requery(ips: string[]) {
+    inputEdited.current = true;
+    setText(ips.join("\n"));
+    setCleanNotice("已從紀錄帶回 IP，確認後按「開始查詢」。");
+    setNotice("");
+    setView("query");
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
   useEffect(() => {
     document.documentElement.classList.toggle(
       "dark",
@@ -559,10 +589,10 @@ export default function App() {
                             if (cleaned) {
                               setText(cleaned);
                               setCleanNotice(
-                                t("已清理並去重，請確認清單後再開始查詢。"),
+                                "已清理並去重，請確認清單後再開始查詢。",
                               );
                             } else {
-                              setCleanNotice(t("找不到有效 IP，已保留原文。"));
+                              setCleanNotice("找不到有效 IP，已保留原文。");
                             }
                           }}
                         >
@@ -573,7 +603,7 @@ export default function App() {
                             role="status"
                             className="text-xs text-muted-foreground"
                           >
-                            {cleanNotice}
+                            {t(cleanNotice)}
                           </p>
                         )}
                       </div>
@@ -662,6 +692,7 @@ export default function App() {
                   latest={current}
                   selectedId={historyBatchId}
                   onSelectedChange={setHistoryBatchId}
+                  onRequery={requery}
                   onDelete={async (ids) =>
                     setState(await send("delete", { ids }))
                   }

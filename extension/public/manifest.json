@@ -6,7 +6,8 @@
   "permissions": [
     "storage",
     "alarms",
-    "clipboardRead"
+    "clipboardRead",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://api.abuseipdb.com/*"
@@ -22,6 +23,14 @@
       "32": "icons/icon-32.png",
       "64": "icons/icon-64.png",
       "128": "icons/icon-128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Open IP Radar"
     }
   },
   "background": {

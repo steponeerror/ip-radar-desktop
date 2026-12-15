@@ -220,6 +220,22 @@ Radar 判定|Radar 判定|Radar verdict
 顯示全部|显示全部|Show all
 收合|收起|Show less
 複製 IP|复制 IP|Copy IP
+用 IP Radar 查詢選取的 IP|用 IP Radar 查询选中的 IP|Look up selected IPs with IP Radar
+選取的文字中找不到有效 IP。|选中的文字中找不到有效 IP。|No valid IPs found in the selected text.
+已從右鍵選單開始查詢。|已从右键菜单开始查询。|Lookup started from the context menu.
+已填入選取的 IP，確認後按「開始查詢」。|已填入选中的 IP，确认后按「开始查询」。|Selected IPs filled in. Review them, then press Start lookup.
+已從紀錄帶回 IP，確認後按「開始查詢」。|已从记录带回 IP，确认后按「开始查询」。|IPs copied from history. Review them, then press Start lookup.
+排序|排序|Sort
+原始順序|原始顺序|Original order
+AbuseIPDB 分數高 → 低|AbuseIPDB 分数高 → 低|AbuseIPDB score, high → low
+AbuseIPDB 分數低 → 高|AbuseIPDB 分数低 → 高|AbuseIPDB score, low → high
+判定（惡意優先）|判定（恶意优先）|Verdict (malicious first)
+篩選與排序|筛选与排序|Filter & sort
+複製篩選結果的 IP，一行一個|复制筛选结果的 IP，一行一个|Copy filtered IPs, one per line
+複製已勾選的 IP，一行一個|复制已勾选的 IP，一行一个|Copy selected IPs, one per line
+帶回查詢|带回查询|Re-query
+把篩選結果的 IP 帶回查詢頁|把筛选结果的 IP 带回查询页|Send filtered IPs back to the query tab
+把已勾選的 IP 帶回查詢頁|把已勾选的 IP 带回查询页|Send selected IPs back to the query tab
 已複製|已复制|Copied
 尚無結果|暂无结果|No results yet
 貼上 IP 清單開始查詢，或調整紀錄篩選條件。|粘贴 IP 列表开始查询，或调整记录筛选条件。|Paste IPs to start a lookup, or adjust your history filter.

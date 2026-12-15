@@ -14,11 +14,19 @@ import {
 } from "./storage";
 import { batchFinished } from "./result-controls";
 import {
+  serverOrigin,
   validateQuery,
   validQueryLimit,
   validateSettings,
   type Settings,
 } from "./model";
+import { cleanIpInput } from "./query-input";
+import { resolveLanguage, translate } from "./i18n";
+import {
+  LOOKUP_MENU_ID,
+  PENDING_LOOKUP,
+  type PendingLookup,
+} from "./pending-lookup";
 import { queryBatch, mergeSection } from "./api";
 let serial: Promise<unknown> = Promise.resolve();
 let running = false;
@@ -189,6 +197,7 @@ async function command(message: {
       });
       if ("historyMaxBatches" in patch || "historyRetentionHours" in patch)
         await cleanupHistory();
+      if ("language" in patch) await createMenus(patch.language);
       if (patch.openInTab != null)
         await extensionApi().action.setPopup({
           popup: patch.openInTab ? "" : "index.html?mode=popup",
@@ -325,6 +334,62 @@ extensionApi().alarms.onAlarm.addListener((alarm) => {
     void mutate(() => cleanupHistory()).catch(console.error);
   if (alarm.name === "resume") void pump().catch(console.error);
 });
+/** Context menu: extract IPs from the selection and start a batch at once. */
+async function lookupSelection(selection: string) {
+  const text = cleanIpInput(selection.slice(0, 65536)) ?? "";
+  let pending: PendingLookup = { text, started: false, at: Date.now() };
+  if (!text) pending.notice = "選取的文字中找不到有效 IP。";
+  else
+    try {
+      const { settings } = await readMeta();
+      validateSettings(settings);
+      // Host access can only be granted from a page; the query button asks.
+      if (
+        settings.radarEnabled &&
+        !(await extensionApi().permissions.contains({
+          origins: [serverOrigin(settings.serverUrl)],
+        }))
+      )
+        throw new Error("需要 Server 存取權限才能查詢。");
+      await command({ type: "start", text });
+      pending = { ...pending, started: true };
+    } catch (e) {
+      pending.notice = e instanceof Error ? e.message : "無法開始查詢";
+    }
+  await extensionApi().storage.local.set({ [PENDING_LOOKUP]: pending });
+}
+/** Open the popup within the click (Firefox requires it), else a tab. */
+function openLookupPage() {
+  const api = extensionApi();
+  const tab = () =>
+    api.tabs.create({ url: api.runtime.getURL("index.html?mode=tab") });
+  let opening: Promise<void> | undefined;
+  try {
+    opening = api.action.openPopup?.();
+  } catch {
+    opening = undefined;
+  }
+  if (opening) void opening.catch(() => tab());
+  else void tab();
+}
+extensionApi().contextMenus?.onClicked.addListener((info) => {
+  if (info.menuItemId !== LOOKUP_MENU_ID) return;
+  openLookupPage();
+  void lookupSelection(info.selectionText ?? "").catch(console.error);
+});
+async function createMenus(language?: Settings["language"]) {
+  const menus = extensionApi().contextMenus;
+  if (!menus) return;
+  await menus.removeAll();
+  menus.create(
+    {
+      id: LOOKUP_MENU_ID,
+      title: translate("用 IP Radar 查詢選取的 IP", resolveLanguage(language)),
+      contexts: ["selection"],
+    },
+    () => void extensionApi().runtime.lastError,
+  );
+}
 extensionApi().action.onClicked.addListener(() => {
   void extensionApi().tabs.create({
     url: extensionApi().runtime.getURL("index.html?mode=tab"),
@@ -347,6 +412,7 @@ async function initialize() {
   await extensionApi().action.setPopup({
     popup: state.settings.openInTab ? "" : "index.html?mode=popup",
   });
+  await createMenus(state.settings.language).catch(console.error);
   if (state.batch) {
     await extensionApi().alarms.create("resume", { periodInMinutes: 1 });
     void pump().catch(console.error);
