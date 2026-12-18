@@ -15,11 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useI18n } from "./i18n";
 import type { Batch, BatchSummary } from "./model";
-import {
-  PAGE_SIZE,
-  batchFinished,
-  toggleSelection,
-} from "./result-controls";
+import { PAGE_SIZE, batchFinished, toggleSelection } from "./result-controls";
 // The last history detail outlives remounts, so returning to the history tab
 // paints it at once instead of flashing an empty, loading panel. Only one
 // batch is retained; it is replaced when another batch is opened.
@@ -62,6 +58,7 @@ export function HistoryView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(0);
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const completed = (summaries ?? batches.map(summarizeBatch)).filter(
     (b) => b.finished,
   );
@@ -126,10 +123,7 @@ export function HistoryView({
   useEffect(() => {
     setLoadingHint(false);
     if (!loading) return;
-    const timer = setTimeout(
-      () => setLoadingHint(true),
-      LOADING_HINT_DELAY_MS,
-    );
+    const timer = setTimeout(() => setLoadingHint(true), LOADING_HINT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [loading]);
   // Drop a deleted batch so it is not shown again on the next visit.
@@ -275,25 +269,28 @@ export function HistoryView({
                 </>
               )}
             </p>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      className="shrink-0"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t("刪除此批次")}
-                      disabled={!current || busy}
-                      onClick={() => current && setConfirm([current.id])}
-                    />
-                  }
-                >
-                  <Trash2 />
-                </TooltipTrigger>
-                <TooltipContent>{t("刪除此批次")}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <div ref={setActionSlot} className="flex items-center gap-0.5" />
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        className="shrink-0"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t("刪除此批次")}
+                        disabled={!current || busy}
+                        onClick={() => current && setConfirm([current.id])}
+                      />
+                    }
+                  >
+                    <Trash2 />
+                  </TooltipTrigger>
+                  <TooltipContent>{t("刪除此批次")}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
           </div>
         </>
       ) : null}
@@ -351,6 +348,8 @@ export function HistoryView({
                 batch={displayed}
                 history
                 onRequery={onRequery}
+                actionSlot={actionSlot}
+                actionsDisabled={loading}
               />
             )}
           </div>

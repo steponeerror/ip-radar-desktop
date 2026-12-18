@@ -1,7 +1,7 @@
 import { exportRecord, toCsv } from "../csv";
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ResultPanel, QueryExport } from "../ResultPanel";
+import { BatchIpActions, ResultPanel, QueryExport } from "../ResultPanel";
 import { HistoryView } from "../HistoryView";
 import { initialState, type Row, type Batch } from "../model";
 import {
@@ -324,15 +324,31 @@ it("sorts history by score or verdict, keeps unscored rows last, and lists IPs o
   ).toEqual(["6.6.6.6", "7.7.7.7", "5.5.5.5"]);
   expect(ipList([...rows, row("1.1.1.1")])).toBe("1.1.1.1\n2.2.2.2\n3.3.3.3\n4.4.4.4");
 });
-it("offers copy and re-query for the filtered history only when a handler exists", () => {
+it("keeps copy and re-query out of the toolbar, as icons beside the batch", () => {
   const finished = batch("done", [row("1.1.1.1", 0), row("8.8.8.8", 60)]);
-  const html = renderToStaticMarkup(
+  const toolbar = renderToStaticMarkup(
     <ResultPanel batch={finished} history onRequery={() => {}} />,
   );
-  expect(html).toContain("篩選與排序");
-  expect(html).toMatch(/複製 IP.*\(2\)/);
-  expect(html).toMatch(/帶回查詢.*\(2\)/);
+  expect(toolbar).toContain("篩選與排序");
+  expect(toolbar).not.toContain("複製 IP (");
+  expect(toolbar).not.toContain("帶回查詢");
+  const icons = renderToStaticMarkup(
+    <BatchIpActions
+      ips={["1.1.1.1", "8.8.8.8"]}
+      selecting={false}
+      onRequery={() => {}}
+    />,
+  );
+  expect(icons).toContain('aria-label="帶回查詢 (2)"');
+  expect(icons).toContain('aria-label="複製 IP (2)"');
   expect(
-    renderToStaticMarkup(<ResultPanel batch={finished} history />),
+    renderToStaticMarkup(
+      <BatchIpActions ips={["1.1.1.1"]} selecting={false} />,
+    ),
   ).not.toContain("帶回查詢");
+  expect(
+    renderToStaticMarkup(
+      <BatchIpActions ips={[]} selecting={false} onRequery={() => {}} />,
+    ).match(/ disabled=""/g),
+  ).toHaveLength(2);
 });

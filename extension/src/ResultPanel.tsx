@@ -7,6 +7,7 @@ import {
   PaginationNext,
 } from "@/components/ui/pagination";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   ClipboardCopy,
@@ -21,6 +22,12 @@ import {
   PopoverHeader,
   PopoverTitle,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -41,7 +48,6 @@ import {
   queriedRows,
   emptyFilters,
   filterResults,
-  ipList,
   sortResults,
   toggleSelection,
   validScoreFilter,
@@ -162,17 +168,99 @@ export function PageControls({
     </Pagination>
   );
 }
+/**
+ * Icon actions for the IPs a history view currently targets: the ticked IPs
+ * while selecting, otherwise the filtered rows. Drawn beside the batch's
+ * delete icon rather than in the toolbar.
+ */
+export function BatchIpActions({
+  ips,
+  selecting,
+  disabled = false,
+  onRequery,
+}: {
+  ips: string[];
+  selecting: boolean;
+  disabled?: boolean;
+  onRequery?: (ips: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const off = disabled || !ips.length;
+  const count = ` (${ips.length})`;
+  const copyLabel = copied
+    ? t("已複製") + count
+    : t(
+        selecting ? "複製已勾選的 IP，一行一個" : "複製篩選結果的 IP，一行一個",
+      ) + count;
+  const requeryLabel =
+    t(selecting ? "把已勾選的 IP 帶回查詢頁" : "把篩選結果的 IP 帶回查詢頁") +
+    count;
+  return (
+    <TooltipProvider>
+      {onRequery && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={t("帶回查詢") + count}
+                disabled={off}
+                onClick={() => onRequery(ips)}
+              />
+            }
+          >
+            <Undo2 />
+          </TooltipTrigger>
+          <TooltipContent>{requeryLabel}</TooltipContent>
+        </Tooltip>
+      )}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t(copied ? "已複製" : "複製 IP") + count}
+              disabled={off}
+              onClick={() =>
+                void navigator.clipboard?.writeText(ips.join("\n")).then(
+                  () => setCopied(true),
+                  () => {},
+                )
+              }
+            />
+          }
+        >
+          {copied ? <Check /> : <ClipboardCopy />}
+        </TooltipTrigger>
+        <TooltipContent>{copyLabel}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 export function ResultPanel({
   batch,
   history = false,
   scrollTargetId,
   onRequery,
+  actionSlot,
+  actionsDisabled = false,
 }: {
   batch?: Batch;
   history?: boolean;
   scrollTargetId?: string;
   /** History only: send the targeted IPs back to the query tab. */
   onRequery?: (ips: string[]) => void;
+  /** History only: where the copy / re-query icons are drawn (the batch row). */
+  actionSlot?: HTMLElement | null;
+  actionsDisabled?: boolean;
 }) {
   const { t, locale } = useI18n();
   const id = useId();
@@ -192,12 +280,6 @@ export function ResultPanel({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<ResultSort>("original");
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
   const filterCount = [
     filters.text.trim(),
     filters.country,
@@ -429,43 +511,6 @@ export function ResultPanel({
           >
             {t("匯出篩選結果")} ({filtered.length})
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!valid || !targets.length}
-            title={t(
-              selecting ? "複製已勾選的 IP，一行一個" : "複製篩選結果的 IP，一行一個",
-            )}
-            onClick={() =>
-              void navigator.clipboard?.writeText(ipList(targets)).then(
-                () => setCopied(true),
-                () => {},
-              )
-            }
-          >
-            {copied ? (
-              <Check data-icon="inline-start" />
-            ) : (
-              <ClipboardCopy data-icon="inline-start" />
-            )}
-            {t(copied ? "已複製" : "複製 IP")} ({targets.length})
-          </Button>
-          {onRequery && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!valid || !targets.length}
-              title={t(
-                selecting
-                  ? "把已勾選的 IP 帶回查詢頁"
-                  : "把篩選結果的 IP 帶回查詢頁",
-              )}
-              onClick={() => onRequery(targets.map((row) => row.ip))}
-            >
-              <Undo2 data-icon="inline-start" />
-              {t("帶回查詢")} ({targets.length})
-            </Button>
-          )}
           {!selecting ? (
             <Button
               size="sm"
@@ -523,6 +568,17 @@ export function ResultPanel({
           )}
         </div>
       )}
+      {history &&
+        actionSlot &&
+        createPortal(
+          <BatchIpActions
+            ips={[...new Set(targets.map((row) => row.ip))]}
+            selecting={selecting}
+            disabled={actionsDisabled || !valid}
+            onRequery={onRequery}
+          />,
+          actionSlot,
+        )}
       {history && selecting && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("已勾選")} {chosen.length} · {t("篩選外已勾選")} {hidden} ·{" "}
